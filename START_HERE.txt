@@ -1,0 +1,72 @@
+FITTAU  |  Part B  |  Local development
+========================================
+
+1. Install or start a local MySQL 8 server and open your own connection in MySQL
+   Workbench. Workbench is the editor. The server stores the database.
+2. Open 01_setup.sql using File > Open SQL Script. The script creates a NEW
+   schema called FITTAU_PartB. If that name already exists, stop and use a
+   different empty development instance. You need permission to create a schema.
+   Use stop-on-error and run the whole script ONCE. No manual CSV imports.
+   Refresh Schemas. The final result grid has 13 rows. ActualRows should equal
+   ExpectedRows in all 13. Expect 65 users, 63 members, 5 trainers, 26 slots,
+   260 scheduled sessions and 923 registrations. If there is an error, save
+   the first error message and check it before trying again.
+3. Double-click FITTAU_PartB in Schemas before running a report in Workbench.
+   Each file in reports/ contains one SELECT, ready for cursor.execute().
+4. Optional Python test in the same environment as the Flask app. In a terminal
+   opened in this folder run
+     python -m pip install Flask mysql-connector-python
+     python check_connection.py
+   Use python3 if needed. Enter your own MySQL username/password, then the
+   demo manager password from PRIVATE_demo_logins.txt. Nothing is sent to Eva.
+   The test prints session count, server time and results count for each report.
+   For Flask, set DB_USER and DB_PASSWORD privately in your local run settings.
+   DB_HOST, DB_PORT and DB_NAME default to localhost, 3306 and FITTAU_PartB.
+   Reuse connect_db() inside a request and close the connection afterwards.
+   Commit successful writes, roll back failed ones and use parameterized SQL.
+
+What was prepared
+-----------------
+This is a development copy reconstructed from the final Part A schema, not a
+live export. The original Workbench model may use different index names or
+defaults. The sample data uses the final five trainer surnames. Five accounts
+have fresh local-only password hashes. Use Werkzeug check_password_hash with
+the stored hash and the entered password. Use generate_password_hash for signup.
+The passwords are different from the original database. Never commit the ZIP,
+demo credentials, setup data or real connection settings. Keep this folder
+outside the repository. Use fresh passwords for the deployed test accounts.
+The Part A reference omits the cover with student IDs. Original requirements
+are in reference/Instructions.pdf, especially pages 1–3 and 5–6.
+
+Implementation notes
+--------------------
+* User.UserID is shared with exactly one of Member or Manager. Trainers do
+  not log in. Create the user and member together. New members await approval.
+  Approval permits a purchase. A signed declaration and a current paid plan
+  are required for session access. Test the pending and expired logins too.
+* StartDate is stored. EndDate is computed from the purchased plan's fixed
+  DurationMonths. For an inclusive end date use
+  DATE_SUB(DATE_ADD(p.StartDate, INTERVAL m.DurationMonths MONTH), INTERVAL 1 DAY)
+  where p is MembershipPurchase and m is MembershipPlan. Agree on month-end
+  handling. A renewal starts after the last purchased period, including prepaid
+  periods. Store actual payments even after prices change.
+* Each session uses BOTH SlotID and SessionDate. Match the weekday, slot
+  category and exactly one session subtype. Duration is 60 minutes. Use
+  Israel local time consistently in Flask and SQL, including NOW().
+  Sessions cover 29 Nov 2026 to 6 Feb 2027. Add future classes via the manager
+  interface as the dates move on. The booking window is 14 days.
+* Validate active trainer and certification on assignment. Keep the latest
+  assigning manager. Use RemovalDate for trainer removal. Keep existing sessions.
+* Registers uses MemberID, SlotID and SessionDate. Set CancellationDateTime
+  when cancelled and keep the row and any payment. No second booking for that
+  session. Use the session date for the Sunday–Saturday regular quota (3)
+  and monthly free special quota (2). Regular capacity is 20. For specials use
+  SpecialType.MaxParticipants. Check capacity and quotas inside a transaction.
+  These application rules are not all enforced by the schema.
+* Part B requires at least three manager reports. A good starting trio is
+  Report 1 (occupancy), Report 3 (trainer activity) and Report 5 (daily
+  bookings, cancellations and special payments). Report 4 includes upcoming
+  reservations for entitlement use. Recheck access roles and test real logins
+  on the deployed site before submission. Provide one manager and two active
+  member logins privately in the submission PDF, along with the repository,
+  site link, group details and assumptions. Use the FITTAU logo on the site.

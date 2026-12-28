@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>ממשק מנהל - FITTAU</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand-logo">FITTAU</div>
+    <p class="brand-tagline">MIND, BRAIN &amp; SOUL</p>
+    <img src="{{ url_for('static', filename='yoga.png') }}" alt="FITTAU Yoga" class="header-logo-img">
+  </header>
+
+  <h1>שלום מנהל/ת, {{ session.get('first_name') }}</h1>
+
+  {% with messages = get_flashed_messages() %}
+    {% for msg in messages %}<p><strong>{{ msg }}</strong></p>{% endfor %}
+  {% endwith %}
+<section class="reports-section">
+  <h2>📊 דוחות ניהוליים</h2>
+
+  <div class="reports-grid">
+    <div class="report-card">
+      <div class="report-icon">👥</div>
+      <h3>סטטוס מתאמנים</h3>
+      <div class="report-stat">
+        <span>מתאמנים מאושרים</span>
+        <strong>{{ report_members.ApprovedMembers or 0 }}</strong>
+      </div>
+      <div class="report-stat">
+        <span>ממתינים לאישור</span>
+        <strong class="badge-pending">{{ report_members.PendingMembers or 0 }}</strong>
+      </div>
+    </div>
+
+    <div class="report-card">
+      <div class="report-icon">📅</div>
+      <h3>הרשמות וביטולים</h3>
+      <div class="report-stat">
+        <span>סה״כ הרשמות</span>
+        <strong>{{ report_registrations.TotalRegistrations or 0 }}</strong>
+      </div>
+      <div class="report-stat">
+        <span>הרשמות פעילות</span>
+        <strong>{{ report_registrations.ActiveRegistrations or 0 }}</strong>
+      </div>
+      <div class="report-stat">
+        <span>ביטולים</span>
+        <strong class="badge-cancel">{{ report_registrations.CancelledRegistrations or 0 }}</strong>
+      </div>
+    </div>
+
+    <div class="report-card">
+      <div class="report-icon">⭐</div>
+      <h3>אימונים מיוחדים בתשלום</h3>
+      <div class="report-stat">
+        <span>כמות הרשמות בתשלום</span>
+        <strong>{{ report_revenue.PaidSpecialSessions or 0 }}</strong>
+      </div>
+      <div class="report-stat highlight">
+        <span>סה״כ הכנסות נוספות</span>
+        <strong>{{ report_revenue.TotalSpecialRevenue or 0 }} ₪</strong>
+      </div>
+    </div>
+
+    <div class="report-card">
+      <div class="report-icon">💳</div>
+      <h3>הכנסות ממנויים</h3>
+      <div class="report-stat">
+        <span>סה״כ רכישות</span>
+        <strong>{{ report_plans.TotalPurchases or 0 }}</strong>
+      </div>
+      <div class="report-stat highlight">
+        <span>סה״כ הכנסות ממנויים</span>
+        <strong>{{ report_plans.TotalPlanRevenue or 0 }} ₪</strong>
+      </div>
+    </div>
+  </div>
+</section>
+
+  <h2>מתאמנים הממתינים לאישור</h2>
+  {% if pending_members %}
+    <table border="1" cellpadding="6">
+      <tr>
+        <th>ת"ז</th>
+        <th>שם מלא</th>
+        <th>אימייל</th>
+        <th>טלפון</th>
+        <th>תאריך הרשמה</th>
+        <th>הצהרת בריאות</th>
+        <th>פעולה</th>
+      </tr>
+      {% for m in pending_members %}
+        <tr>
+          <td>{{ m.UserID }}</td>
+          <td>{{ m.FirstName }} {{ m.LastName }}</td>
+          <td>{{ m.Email }}</td>
+          <td>{{ m.PhoneNumber }}</td>
+          <td>{{ m.RegistrationDate }}</td>
+          <td>{{ 'חתומה' if m.HealthDeclaration else 'לא חתומה' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('approve_member', user_id=m.UserID) }}">
+              <button type="submit">אשר מתאמן</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>אין כרגע מתאמנים הממתינים לאישור.</p>
+  {% endif %}
+
+  <h2>ניהול מאמנים</h2>
+  <h3>הוספת מאמן חדש</h3>
+  <form method="post" action="{{ url_for('add_trainer') }}">
+    <input name="trainer_id" placeholder="ת&quot;ז מאמן (9 ספרות)" required>
+    <input name="first_name" placeholder="שם פרטי" required>
+    <input name="last_name" placeholder="שם משפחה" required>
+    <input name="phone" placeholder="טלפון" required>
+    <input type="date" name="birth_date" required>
+    <button type="submit">הוסף מאמן</button>
+  </form>
+
+  <h3>רשימת מאמנים</h3>
+  <table border="1" cellpadding="6">
+    <tr>
+      <th>ת"ז</th>
+      <th>שם מלא</th>
+      <th>טלפון</th>
+      <th>תאריך לידה</th>
+      <th>סטטוס</th>
+      <th>פעולה</th>
+    </tr>
+    {% for t in trainers %}
+      <tr>
+        <td>{{ t.TrainerID }}</td>
+        <td>{{ t.FirstName }} {{ t.LastName }}</td>
+        <td>{{ t.PhoneNumber }}</td>
+        <td>{{ t.BirthDate }}</td>
+        <td>{{ 'הוסר (' ~ t.RemovalDate ~ ')' if t.RemovalDate else 'פעיל' }}</td>
+        <td>
+          {% if not t.RemovalDate %}
+            <form method="post" action="{{ url_for('remove_trainer', trainer_id=t.TrainerID) }}">
+              <button type="submit">הסר מאמן</button>
+            </form>
+          {% else %}
+            -
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+
+  <h2>ניהול הסמכות מאמנים</h2>
+  <form method="post" action="{{ url_for('add_certification') }}">
+    <select name="trainer_id" required>
+      {% for t in trainers if not t.RemovalDate %}
+        <option value="{{ t.TrainerID }}">{{ t.FirstName }} {{ t.LastName }}</option>
+      {% endfor %}
+    </select>
+    <select name="type_name" required>
+      {% for st in special_types %}
+        <option value="{{ st.TypeName }}">{{ st.TypeName }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">הוסף הסמכה</button>
+  </form>
+
+  <table border="1" cellpadding="6">
+    <tr>
+      <th>מאמן</th>
+      <th>סוג אימון מיוחד</th>
+      <th>פעולה</th>
+    </tr>
+    {% for c in certifications %}
+      <tr>
+        <td>{{ c.TrainerName }}</td>
+        <td>{{ c.TypeName }}</td>
+        <td>
+          <form method="post" action="{{ url_for('remove_certification') }}">
+            <input type="hidden" name="trainer_id" value="{{ c.TrainerID }}">
+            <input type="hidden" name="type_name" value="{{ c.TypeName }}">
+            <button type="submit">הסר הסמכה</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+
+  <h2>סוגי אימונים מיוחדים</h2>
+  <form method="post" action="{{ url_for('add_special_type') }}">
+    <input name="type_name" placeholder="שם סוג האימון" required>
+    <input type="number" name="difficulty_level" min="1" max="5" placeholder="קושי (1-5)" required>
+    <input type="number" name="max_participants" min="1" placeholder="מקס' משתתפים" required>
+    <input type="number" step="0.01" name="price" placeholder="מחיר נוסף" required>
+    <button type="submit">הוסף סוג אימון</button>
+  </form>
+
+  <table border="1" cellpadding="6">
+    <tr>
+      <th>שם</th>
+      <th>קושי</th>
+      <th>מקס' משתתפים</th>
+      <th>מחיר נוסף</th>
+      <th>עדכון מחיר</th>
+    </tr>
+    {% for st in special_types %}
+      <tr>
+        <td>{{ st.TypeName }}</td>
+        <td>{{ st.DifficultyLevel }}/5</td>
+        <td>{{ st.MaxParticipants }}</td>
+        <td>{{ st.Price }} ש"ח</td>
+        <td>
+          <form method="post" action="{{ url_for('update_special_price') }}">
+            <input type="hidden" name="type_name" value="{{ st.TypeName }}">
+            <input type="number" step="0.01" name="price" value="{{ st.Price }}" required>
+            <button type="submit">עדכן</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+
+  <h2>מחירי מסלולי מנוי</h2>
+  <table border="1" cellpadding="6">
+    <tr>
+      <th>מסלול</th>
+      <th>משך (חודשים)</th>
+      <th>מחיר נוכחי</th>
+      <th>עדכון מחיר</th>
+    </tr>
+    {% for p in plans %}
+      <tr>
+        <td>{{ p.PlanName }}</td>
+        <td>{{ p.DurationMonths }}</td>
+        <td>{{ p.Price }} ש"ח</td>
+        <td>
+          <form method="post" action="{{ url_for('update_plan_price') }}">
+            <input type="hidden" name="plan_name" value="{{ p.PlanName }}">
+            <input type="number" step="0.01" name="price" value="{{ p.Price }}" required>
+            <button type="submit">עדכן</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+
+  <h2>שיבוץ אימון חדש</h2>
+  <form method="post" action="{{ url_for('schedule_session') }}">
+    <select name="slot_id" required>
+      {% for sl in slots %}
+        <option value="{{ sl.SlotID }}">
+          משבצת {{ sl.SlotID }} - {{ sl.DayOfWeek }} {{ sl.StartTime }} ({{ sl.SessionCategory }})
+        </option>
+      {% endfor %}
+    </select>
+    <input type="date" name="session_date" required>
+    <select name="trainer_id" required>
+      {% for t in trainers if not t.RemovalDate %}
+        <option value="{{ t.TrainerID }}">{{ t.FirstName }} {{ t.LastName }}</option>
+      {% endfor %}
+    </select>
+    <select name="type_name">
+      <option value="">(רק לאימון מיוחד) בחר/י סוג</option>
+      {% for st in special_types %}
+        <option value="{{ st.TypeName }}">{{ st.TypeName }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">שבץ אימון</button>
+  </form>
+
+  <h2>אימונים קרובים והחלפת מאמן</h2>
+  {% if upcoming_sessions %}
+    <table border="1" cellpadding="6">
+      <tr>
+        <th>תאריך</th>
+        <th>משבצת / שעה</th>
+        <th>סוג</th>
+        <th>מאמן נוכחי</th>
+        <th>רשומים</th>
+        <th>החלפת מאמן</th>
+      </tr>
+      {% for s in upcoming_sessions %}
+        <tr>
+          <td>{{ s.SessionDate }}</td>
+          <td>{{ s.DayOfWeek }} {{ s.StartTime }}</td>
+          <td>{{ 'רגיל' if s.SessionCategory == 'Regular' else s.SpecialTypeName }}</td>
+          <td>{{ s.TrainerName }}</td>
+          <td>{{ s.ActiveRegs }}</td>
+          <td>
+            <form method="post" action="{{ url_for('change_session_trainer') }}">
+              <input type="hidden" name="slot_id" value="{{ s.SlotID }}">
+              <input type="hidden" name="session_date" value="{{ s.SessionDate }}">
+              <select name="trainer_id" required>
+                {% for t in trainers if not t.RemovalDate %}
+                  <option value="{{ t.TrainerID }}" {% if t.TrainerID == s.TrainerID %}selected{% endif %}>
+                    {{ t.FirstName }} {{ t.LastName }}
+                  </option>
+                {% endfor %}
+              </select>
+              <button type="submit">החלף</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>אין אימונים עתידיים משובצים.</p>
+  {% endif %}
+
+  <p><a href="{{ url_for('logout') }}">התנתקות</a></p>
+</body>
+</html>

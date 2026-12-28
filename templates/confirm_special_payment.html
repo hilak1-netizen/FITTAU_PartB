@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>אישור תשלום לאימון מיוחד - FITTAU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand-logo">FITTAU</div>
+    <p class="brand-tagline">MIND, BRAIN &amp; SOUL</p>
+    <img src="{{ url_for('static', filename='yoga.png') }}" alt="FITTAU Yoga" class="header-logo-img">
+  </header>
+
+  <!-- כאן ממשיך כל שאר התוכן של העמוד -->
+
+</body>
+  <h1>אישור תשלום לאימון מיוחד נוסף</h1>
+  <p>ניצלת כבר את 2 האימונים המיוחדים ללא תשלום בחודש קלנדרי זה.</p>
+  <p>פרטי האימון: <strong>{{ sess.SpecialTypeName }}</strong> בתאריך <strong>{{ sess.SessionDate }}</strong> בשעה <strong>{{ sess.StartTime }}</strong>.</p>
+  <p>העלות להרשמה זו: <strong>{{ amount_to_pay }} ש"ח</strong>.</p>
+  <p>שים/י לב: תשלום על אימון מיוחד נוסף אינו מוחזר במקרה של ביטול.</p>
+
+  <form method="post" action="{{ url_for('register_session', slot_id=sess.SlotID, session_date=sess.SessionDate) }}">
+    <input type="hidden" name="confirm_payment" value="1">
+    <button type="submit">אשר תשלום והירשם</button>
+  </form>
+  <p><a href="{{ url_for('member_dashboard') }}">ביטול וחזרה</a></p>
+</body>
+</html>

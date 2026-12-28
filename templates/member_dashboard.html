@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>אזור מתאמן - FITTAU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand-logo">FITTAU</div>
+    <p class="brand-tagline">MIND, BRAIN &amp; SOUL</p>
+    <img src="{{ url_for('static', filename='yoga.png') }}" alt="FITTAU Yoga" class="header-logo-img">
+  </header>
+
+  <!-- כאן ממשיך כל שאר התוכן של העמוד -->
+
+</body>  <h1>שלום, {{ session.get('first_name') }}</h1>
+<div class="welcome-card">
+    <p><strong>ברוכים השבים לסטודיו FITTAU!</strong></p>
+    <p>המקום בו גוף ונפש נפגשים 💜</p>
+    <p>מוזמנים ליהנות ממגוון האימונים שיש לנו בסטודיו - זמינים לשאלות ולהתייעצויות!</p>
+    <div class="welcome-new">✨ בקרוב בסטודיו: יוגה ערסלים ✨</div>
+  </div>
+
+  {% with messages = get_flashed_messages() %}
+    {% for msg in messages %}<p><strong>{{ msg }}</strong></p>{% endfor %}
+  {% endwith %}
+
+  {% if not is_approved %}
+    <p><strong>הרישום שלך עדיין ממתין לאישור מנהל.</strong> רק לאחר האישור תוכל/י לרכוש מנוי ולהירשם לאימונים.</p>
+  {% else %}
+    <h2>סטטוס חשבון ומנוי</h2>
+    <p>אישור מנהל: מאושר</p>
+    <p>הצהרת בריאות: {{ 'חתומה' if health_signed else 'לא חתומה' }}</p>
+    <p>מנוי בתוקף היום: {{ 'כן' if is_active_member else 'לא' }}</p>
+    {% if latest_end_date %}
+      <p>המנוי האחרון שנרכש תקף עד: {{ latest_end_date }}</p>
+    {% endif %}
+
+    {% if not health_signed %}
+      <form method="post" action="{{ url_for('sign_health') }}">
+        <button type="submit">אישור וחתימה על הצהרת בריאות</button>
+      </form>
+    {% endif %}
+
+    <h2>רכישה / חידוש מנוי</h2>
+    <form method="post" action="{{ url_for('purchase_membership') }}">
+      <select name="plan_name" required>
+        {% for plan in plans %}
+          <option value="{{ plan.PlanName }}">
+            {{ plan.PlanName }} ({{ plan.DurationMonths }} חודשים) - {{ plan.Price }} ש"ח
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit">רכוש מנוי</button>
+    </form>
+
+    {% if purchases %}
+      <h3>היסטוריית רכישות</h3>
+      <table border="1" cellpadding="6">
+        <tr>
+          <th>מסלול</th>
+          <th>תאריך התחלה</th>
+          <th>תאריך סיום</th>
+          <th>סכום ששולם</th>
+          <th>מועד רכישה</th>
+        </tr>
+        {% for p in purchases %}
+          <tr>
+            <td>{{ p.PlanName }}</td>
+            <td>{{ p.StartDate }}</td>
+            <td>{{ p.EndDate }}</td>
+            <td>{{ p.AmountPaid }} ש"ח</td>
+            <td>{{ p.PurchaseDateTime }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+
+    {% if is_active_member %}
+      <h2>לוח אימונים (14 הימים הקרובים)</h2>
+      {% if upcoming_sessions %}
+        <table border="1" cellpadding="6">
+          <tr>
+            <th>תאריך</th>
+            <th>שעת התחלה</th>
+            <th>סוג אימון</th>
+            <th>שם / קושי</th>
+            <th>מאמן</th>
+            <th>מקומות פנויים</th>
+            <th>פעולה</th>
+          </tr>
+          {% for s in upcoming_sessions %}
+            <tr>
+              <td>{{ s.SessionDate }}</td>
+              <td>{{ s.StartTime }}</td>
+              <td>{{ 'רגיל' if s.SessionType == 'Regular' else 'מיוחד' }}</td>
+              <td>
+                {% if s.SessionType == 'Special' %}
+                  {{ s.SpecialTypeName }} (קושי {{ s.DifficultyLevel }}/5)
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td>{{ s.TrainerName }}</td>
+              <td>{{ s.AvailableSpots }} / {{ s.MaxParticipants }}</td>
+              <td>
+                {% if s.MemberState == 'registered' %}
+                  <span>רשום/ה</span>
+                {% elif s.MemberState == 'cancelled' %}
+                  <span>בוטל (לא ניתן להירשם שוב)</span>
+                {% elif s.AvailableSpots <= 0 %}
+                  <span>מלא</span>
+                {% else %}
+                  <form method="post" action="{{ url_for('register_session', slot_id=s.SlotID, session_date=s.SessionDate) }}">
+                    <button type="submit">הרשמה</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      {% else %}
+        <p>אין אימונים משובצים בחלון של 14 הימים הקרובים.</p>
+      {% endif %}
+
+      <h2>ההרשמות שלי</h2>
+      {% if my_registrations %}
+        <table border="1" cellpadding="6">
+          <tr>
+            <th>תאריך</th>
+            <th>שעה</th>
+            <th>סוג</th>
+            <th>מאמן</th>
+            <th>סכום ששולם</th>
+            <th>סטטוס</th>
+            <th>פעולה</th>
+          </tr>
+          {% for r in my_registrations %}
+            <tr>
+              <td>{{ r.SessionDate }}</td>
+              <td>{{ r.StartTime }}</td>
+              <td>{{ 'רגיל' if r.SessionType == 'Regular' else r.SpecialTypeName }}</td>
+              <td>{{ r.TrainerName }}</td>
+              <td>{{ r.AmountPaid }} ש"ח</td>
+              <td>{{ 'מבוטלת' if r.CancellationDateTime else 'פעילה' }}</td>
+              <td>
+                {% if not r.CancellationDateTime and r.CanCancel %}
+                  <form method="post" action="{{ url_for('cancel_registration', slot_id=r.SlotID, session_date=r.SessionDate) }}">
+                    <button type="submit">ביטול הרשמה</button>
+                  </form>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      {% else %}
+        <p>עדיין לא נרשמת לאימונים.</p>
+      {% endif %}
+    {% else %}
+      <p><strong>כדי לצפות בלוח האימונים ולהירשם אליהם, יש צורך במנוי בתוקף ובהצהרת בריאות חתומה.</strong></p>
+    {% endif %}
+  {% endif %}
+
+  <p><a href="{{ url_for('logout') }}">התנתקות</a></p>
+</body>
+</html>
