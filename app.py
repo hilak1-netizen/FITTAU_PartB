@@ -191,14 +191,14 @@ def member_dashboard():
                        CONCAT(t.FirstName, ' ', t.LastName) AS TrainerName,
                        (
                            SELECT COUNT(*)
-                           FROM registers r2
+                           FROM Registers r2
                            WHERE r2.SlotID = s.SlotID
                              AND r2.SessionDate = s.SessionDate
                              AND r2.CancellationDateTime IS NULL
                        ) AS ActiveCount,
                        (
                            SELECT r3.CancellationDateTime
-                           FROM registers r3
+                           FROM Registers r3
                            WHERE r3.SlotID = s.SlotID
                              AND r3.SessionDate = s.SessionDate
                              AND r3.MemberID = %s
@@ -206,17 +206,17 @@ def member_dashboard():
                        ) AS MyCancelTime,
                        (
                            SELECT r4.MemberID
-                           FROM registers r4
+                           FROM Registers r4
                            WHERE r4.SlotID = s.SlotID
                              AND r4.SessionDate = s.SessionDate
                              AND r4.MemberID = %s
                            LIMIT 1
                        ) AS MyRegMember
-                FROM trainingsession s
-                JOIN fixedslot fs ON fs.SlotID = s.SlotID
-                JOIN trainer t ON t.TrainerID = s.TrainerID
-                LEFT JOIN specialsession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
-                LEFT JOIN specialtype st ON st.TypeName = ss.TypeName
+                FROM TrainingSession s
+                JOIN FixedSlot fs ON fs.SlotID = s.SlotID
+                JOIN Trainer t ON t.TrainerID = s.TrainerID
+                LEFT JOIN SpecialSession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
+                LEFT JOIN SpecialType st ON st.TypeName = ss.TypeName
                 WHERE TIMESTAMP(s.SessionDate, fs.StartTime) >= %s
                   AND TIMESTAMP(s.SessionDate, fs.StartTime) <= %s
                 ORDER BY s.SessionDate, fs.StartTime
@@ -240,12 +240,12 @@ def member_dashboard():
                        st.TypeName AS SpecialTypeName,
                        CONCAT(t.FirstName, ' ', t.LastName) AS TrainerName,
                        (TIMESTAMP(r.SessionDate, fs.StartTime) > %s) AS CanCancel
-                FROM registers r
-                JOIN trainingsession s ON s.SlotID = r.SlotID AND s.SessionDate = r.SessionDate
-                JOIN fixedslot fs ON fs.SlotID = r.SlotID
-                JOIN trainer t ON t.TrainerID = s.TrainerID
-                LEFT JOIN specialsession ss ON ss.SlotID = r.SlotID AND ss.SessionDate = r.SessionDate
-                LEFT JOIN specialtype st ON st.TypeName = ss.TypeName
+                FROM Registers r
+                JOIN TrainingSession s ON s.SlotID = r.SlotID AND s.SessionDate = r.SessionDate
+                JOIN FixedSlot fs ON fs.SlotID = r.SlotID
+                JOIN Trainer t ON t.TrainerID = s.TrainerID
+                LEFT JOIN SpecialSession ss ON ss.SlotID = r.SlotID AND ss.SessionDate = r.SessionDate
+                LEFT JOIN SpecialType st ON st.TypeName = ss.TypeName
                 WHERE r.MemberID = %s
                 ORDER BY r.SessionDate DESC, fs.StartTime DESC
                 """,
@@ -376,10 +376,10 @@ def register_session(slot_id, session_date):
                    st.TypeName AS SpecialTypeName,
                    st.Price AS ExtraPrice,
                    TIMESTAMP(s.SessionDate, fs.StartTime) AS SessionStart
-            FROM trainingsession s
-            JOIN fixedslot fs ON fs.SlotID = s.SlotID
-            LEFT JOIN specialsession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
-            LEFT JOIN specialtype st ON st.TypeName = ss.TypeName
+            FROM TrainingSession s
+            JOIN FixedSlot fs ON fs.SlotID = s.SlotID
+            LEFT JOIN SpecialSession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
+            LEFT JOIN SpecialType st ON st.TypeName = ss.TypeName
             WHERE s.SlotID = %s AND s.SessionDate = %s
             """,
             (slot_id, session_date),
@@ -394,7 +394,7 @@ def register_session(slot_id, session_date):
             return redirect(url_for("member_dashboard"))
 
         cur.execute(
-            "SELECT CancellationDateTime FROM registers WHERE MemberID = %s AND SlotID = %s AND SessionDate = %s",
+            "SELECT CancellationDateTime FROM Registers WHERE MemberID = %s AND SlotID = %s AND SessionDate = %s",
             (user_id, slot_id, session_date),
         )
         existing = cur.fetchone()
@@ -406,7 +406,7 @@ def register_session(slot_id, session_date):
             return redirect(url_for("member_dashboard"))
 
         cur.execute(
-            "SELECT COUNT(*) AS ActiveCount FROM registers WHERE SlotID = %s AND SessionDate = %s AND CancellationDateTime IS NULL",
+            "SELECT COUNT(*) AS ActiveCount FROM Registers WHERE SlotID = %s AND SessionDate = %s AND CancellationDateTime IS NULL",
             (slot_id, session_date),
         )
         row = cur.fetchone()
@@ -422,8 +422,8 @@ def register_session(slot_id, session_date):
             cur.execute(
                 """
                 SELECT COUNT(*) AS WeeklyCount
-                FROM registers r
-                JOIN fixedslot fs ON fs.SlotID = r.SlotID
+                FROM Registers r
+                JOIN FixedSlot fs ON fs.SlotID = r.SlotID
                 WHERE r.MemberID = %s
                   AND r.CancellationDateTime IS NULL
                   AND fs.SessionCategory = 'Regular'
@@ -438,8 +438,8 @@ def register_session(slot_id, session_date):
             cur.execute(
                 """
                 SELECT COUNT(*) AS FreeSpecialCount
-                FROM registers r
-                JOIN fixedslot fs ON fs.SlotID = r.SlotID
+                FROM Registers r
+                JOIN FixedSlot fs ON fs.SlotID = r.SlotID
                 WHERE r.MemberID = %s
                   AND r.CancellationDateTime IS NULL
                   AND fs.SessionCategory = 'Special'
@@ -462,7 +462,7 @@ def register_session(slot_id, session_date):
 
         cur.execute(
             """
-            INSERT INTO registers (MemberID, SlotID, SessionDate, RegistrationDateTime, CancellationDateTime, AmountPaid, IsFreeSpecial)
+            INSERT INTO Registers (MemberID, SlotID, SessionDate, RegistrationDateTime, CancellationDateTime, AmountPaid, IsFreeSpecial)
             VALUES (%s, %s, %s, %s, NULL, %s, %s)
             """,
             (user_id, slot_id, session_date, now, amount_to_pay, is_free_special),
@@ -498,8 +498,8 @@ def cancel_registration(slot_id, session_date):
             """
             SELECT r.CancellationDateTime, r.AmountPaid,
                    TIMESTAMP(r.SessionDate, fs.StartTime) AS SessionStart
-            FROM registers r
-            JOIN fixedslot fs ON fs.SlotID = r.SlotID
+            FROM Registers r
+            JOIN FixedSlot fs ON fs.SlotID = r.SlotID
             WHERE r.MemberID = %s AND r.SlotID = %s AND r.SessionDate = %s
             """,
             (user_id, slot_id, session_date),
@@ -519,7 +519,7 @@ def cancel_registration(slot_id, session_date):
 
         cur.execute(
             """
-            UPDATE registers
+            UPDATE Registers
             SET CancellationDateTime = %s
             WHERE MemberID = %s AND SlotID = %s AND SessionDate = %s
             """,
@@ -563,20 +563,20 @@ def manager_dashboard():
         cur.execute(
             """
             SELECT TrainerID, FirstName, LastName, PhoneNumber, BirthDate, RemovalDate
-            FROM trainer
+            FROM Trainer
             ORDER BY RemovalDate IS NOT NULL, LastName, FirstName
             """
         )
         trainers = cur.fetchall()
 
-        cur.execute("SELECT TypeName, DifficultyLevel, MaxParticipants, Price FROM specialtype ORDER BY TypeName")
+        cur.execute("SELECT TypeName, DifficultyLevel, MaxParticipants, Price FROM SpecialType ORDER BY TypeName")
         special_types = cur.fetchall()
 
         cur.execute(
             """
             SELECT c.TrainerID, CONCAT(t.FirstName, ' ', t.LastName) AS TrainerName, c.TypeName
-            FROM certifiedfor c
-            JOIN trainer t ON t.TrainerID = c.TrainerID
+            FROM CertifiedFor c
+            JOIN Trainer t ON t.TrainerID = c.TrainerID
             ORDER BY t.LastName, t.FirstName, c.TypeName
             """
         )
@@ -585,7 +585,7 @@ def manager_dashboard():
         cur.execute("SELECT PlanName, DurationMonths, Price FROM MembershipPlan ORDER BY DurationMonths")
         plans = cur.fetchall()
 
-        cur.execute("SELECT SlotID, SessionCategory, DayOfWeek, StartTime FROM fixedslot ORDER BY SlotID")
+        cur.execute("SELECT SlotID, SessionCategory, DayOfWeek, StartTime FROM FixedSlot ORDER BY SlotID")
         slots = cur.fetchall()
 
         cur.execute(
@@ -596,15 +596,15 @@ def manager_dashboard():
                    CONCAT(t.FirstName, ' ', t.LastName) AS TrainerName,
                    (
                        SELECT COUNT(*)
-                       FROM registers r
+                       FROM Registers r
                        WHERE r.SlotID = s.SlotID
                          AND r.SessionDate = s.SessionDate
                          AND r.CancellationDateTime IS NULL
                    ) AS ActiveRegs
-            FROM trainingsession s
-            JOIN fixedslot fs ON fs.SlotID = s.SlotID
-            JOIN trainer t ON t.TrainerID = s.TrainerID
-            LEFT JOIN specialsession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
+            FROM TrainingSession s
+            JOIN FixedSlot fs ON fs.SlotID = s.SlotID
+            JOIN Trainer t ON t.TrainerID = s.TrainerID
+            LEFT JOIN SpecialSession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
             WHERE s.SessionDate >= CURDATE()
             ORDER BY s.SessionDate, fs.StartTime
             """
@@ -630,7 +630,7 @@ def manager_dashboard():
                 COUNT(*) AS TotalRegistrations,
                 SUM(CASE WHEN CancellationDateTime IS NULL THEN 1 ELSE 0 END) AS ActiveRegistrations,
                 SUM(CASE WHEN CancellationDateTime IS NOT NULL THEN 1 ELSE 0 END) AS CancelledRegistrations
-            FROM registers
+            FROM Registers
             """
         )
         report_registrations = cur.fetchone()
@@ -641,7 +641,7 @@ def manager_dashboard():
             SELECT
                 COUNT(*) AS PaidSpecialSessions,
                 COALESCE(SUM(AmountPaid), 0) AS TotalSpecialRevenue
-            FROM registers
+            FROM Registers
             WHERE IsFreeSpecial = 0 AND CancellationDateTime IS NULL
             """
         )
@@ -713,7 +713,7 @@ def add_trainer():
     try:
         cur.execute(
             """
-            INSERT INTO trainer (TrainerID, FirstName, LastName, PhoneNumber, BirthDate, RemovalDate)
+            INSERT INTO Trainer (TrainerID, FirstName, LastName, PhoneNumber, BirthDate, RemovalDate)
             VALUES (%s, %s, %s, %s, %s, NULL)
             """,
             (trainer_id, first_name, last_name, phone, birth_date),
@@ -740,7 +740,7 @@ def remove_trainer(trainer_id):
         cur.execute(
             """
             SELECT COUNT(*) AS FutureCount
-            FROM trainingsession
+            FROM TrainingSession
             WHERE TrainerID = %s AND SessionDate >= CURDATE()
             """,
             (trainer_id,),
@@ -749,7 +749,7 @@ def remove_trainer(trainer_id):
             flash("לא ניתן להסיר מאמן שמשובץ לאימונים עתידיים. החלף/י קודם את המאמן באימונים אלו.")
             return redirect(url_for("manager_dashboard"))
 
-        cur.execute("UPDATE trainer SET RemovalDate = %s WHERE TrainerID = %s", (date.today(), trainer_id))
+        cur.execute("UPDATE Trainer SET RemovalDate = %s WHERE TrainerID = %s", (date.today(), trainer_id))
         db.commit()
         flash("המאמן הוסר (הסרה רכה) בהצלחה.")
     except mysql.connector.Error:
@@ -773,7 +773,7 @@ def add_certification():
     cur = db.cursor()
     try:
         cur.execute(
-            "INSERT INTO certifiedfor (TrainerID, TypeName) VALUES (%s, %s)",
+            "INSERT INTO CertifiedFor (TrainerID, TypeName) VALUES (%s, %s)",
             (trainer_id, type_name),
         )
         db.commit()
@@ -801,8 +801,8 @@ def remove_certification():
         cur.execute(
             """
             SELECT COUNT(*) AS FutureCount
-            FROM trainingsession s
-            JOIN specialsession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
+            FROM TrainingSession s
+            JOIN SpecialSession ss ON ss.SlotID = s.SlotID AND ss.SessionDate = s.SessionDate
             WHERE s.TrainerID = %s AND ss.TypeName = %s AND s.SessionDate >= CURDATE()
             """,
             (trainer_id, type_name),
@@ -812,7 +812,7 @@ def remove_certification():
             return redirect(url_for("manager_dashboard"))
 
         cur.execute(
-            "DELETE FROM certifiedfor WHERE TrainerID = %s AND TypeName = %s",
+            "DELETE FROM CertifiedFor WHERE TrainerID = %s AND TypeName = %s",
             (trainer_id, type_name),
         )
         db.commit()
@@ -841,7 +841,7 @@ def add_special_type():
     try:
         cur.execute(
             """
-            INSERT INTO specialtype (TypeName, DifficultyLevel, MaxParticipants, Price)
+            INSERT INTO SpecialType (TypeName, DifficultyLevel, MaxParticipants, Price)
             VALUES (%s, %s, %s, %s)
             """,
             (type_name, difficulty, max_participants, price),
@@ -868,7 +868,7 @@ def update_special_price():
     db = connect_db()
     cur = db.cursor()
     try:
-        cur.execute("UPDATE specialtype SET Price = %s WHERE TypeName = %s", (new_price, type_name))
+        cur.execute("UPDATE SpecialType SET Price = %s WHERE TypeName = %s", (new_price, type_name))
         db.commit()
         flash(f"המחיר של {type_name} עודכן בהצלחה (תשלומים קודמים לא השתנו).")
     except mysql.connector.Error:
@@ -917,13 +917,13 @@ def schedule_session():
     db = connect_db()
     cur = db.cursor(dictionary=True)
     try:
-        cur.execute("SELECT SlotID, SessionCategory FROM fixedslot WHERE SlotID = %s", (slot_id,))
+        cur.execute("SELECT SlotID, SessionCategory FROM FixedSlot WHERE SlotID = %s", (slot_id,))
         slot = cur.fetchone()
         if not slot:
             flash("המשבצת לא נמצאה.")
             return redirect(url_for("manager_dashboard"))
 
-        cur.execute("SELECT RemovalDate FROM trainer WHERE TrainerID = %s", (trainer_id,))
+        cur.execute("SELECT RemovalDate FROM Trainer WHERE TrainerID = %s", (trainer_id,))
         trainer = cur.fetchone()
         if not trainer or trainer["RemovalDate"] is not None:
             flash("לא ניתן לשבץ מאמן שאינו פעיל.")
@@ -934,7 +934,7 @@ def schedule_session():
                 flash("עבור משבצת של אימון מיוחד חובה לבחור סוג אימון מיוחד.")
                 return redirect(url_for("manager_dashboard"))
             cur.execute(
-                "SELECT 1 FROM certifiedfor WHERE TrainerID = %s AND TypeName = %s",
+                "SELECT 1 FROM CertifiedFor WHERE TrainerID = %s AND TypeName = %s",
                 (trainer_id, special_type),
             )
             if not cur.fetchone():
@@ -943,19 +943,19 @@ def schedule_session():
 
         cur.execute(
             """
-            INSERT INTO trainingsession (SlotID, SessionDate, TrainerID, ManagerID)
+            INSERT INTO TrainingSession (SlotID, SessionDate, TrainerID, ManagerID)
             VALUES (%s, %s, %s, %s)
             """,
             (slot_id, session_date, trainer_id, manager_id),
         )
         if slot["SessionCategory"] == "Regular":
             cur.execute(
-                "INSERT INTO regularsession (SlotID, SessionDate) VALUES (%s, %s)",
+                "INSERT INTO RegularSession (SlotID, SessionDate) VALUES (%s, %s)",
                 (slot_id, session_date),
             )
         else:
             cur.execute(
-                "INSERT INTO specialsession (SlotID, SessionDate, TypeName) VALUES (%s, %s, %s)",
+                "INSERT INTO SpecialSession (SlotID, SessionDate, TypeName) VALUES (%s, %s, %s)",
                 (slot_id, session_date, special_type),
             )
 
@@ -982,20 +982,20 @@ def change_session_trainer():
     db = connect_db()
     cur = db.cursor(dictionary=True)
     try:
-        cur.execute("SELECT RemovalDate FROM trainer WHERE TrainerID = %s", (new_trainer_id,))
+        cur.execute("SELECT RemovalDate FROM Trainer WHERE TrainerID = %s", (new_trainer_id,))
         trainer = cur.fetchone()
         if not trainer or trainer["RemovalDate"] is not None:
             flash("לא ניתן לשבץ מאמן שאינו פעיל.")
             return redirect(url_for("manager_dashboard"))
 
         cur.execute(
-            "SELECT TypeName FROM specialsession WHERE SlotID = %s AND SessionDate = %s",
+            "SELECT TypeName FROM SpecialSession WHERE SlotID = %s AND SessionDate = %s",
             (slot_id, session_date),
         )
         special = cur.fetchone()
         if special:
             cur.execute(
-                "SELECT 1 FROM certifiedfor WHERE TrainerID = %s AND TypeName = %s",
+                "SELECT 1 FROM CertifiedFor WHERE TrainerID = %s AND TypeName = %s",
                 (new_trainer_id, special["TypeName"]),
             )
             if not cur.fetchone():
@@ -1003,7 +1003,7 @@ def change_session_trainer():
                 return redirect(url_for("manager_dashboard"))
 
         cur.execute(
-            "UPDATE trainingsession SET TrainerID = %s WHERE SlotID = %s AND SessionDate = %s",
+            "UPDATE TrainingSession SET TrainerID = %s WHERE SlotID = %s AND SessionDate = %s",
             (new_trainer_id, slot_id, session_date),
         )
         db.commit()
